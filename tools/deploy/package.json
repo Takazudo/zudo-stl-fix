@@ -4,7 +4,6 @@
   "type": "module",
   "packageManager": "pnpm@11.5.2",
   "dependencies": {
-    "cf": "1.0.0",
-    "wrangler": "4.149.0"
+    "cf": "1.0.0"
   }
 }
