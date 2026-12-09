@@ -2,7 +2,7 @@
 
 ## Status
 
-The site is served at https://zudo-stl-fix.zudolab.dev by an assets-only Cloudflare Worker named `zudo-stl-fix-doc` (`doc/wrangler.toml`, custom domain route, `workers_dev = false`). It is deployed only by the `deploy` job in `.github/workflows/docs.yml` on pushes to `main` that touch `doc/**` or `.github/workflows/docs.yml` (or Run workflow on `main`). Do not deploy from a local machine.
+The site is served at https://zudo-stl-fix.zudolab.dev by an assets-only Cloudflare Worker named `zudo-stl-fix-doc` (`doc/cloudflare.config.ts`, custom domain route, `workersDev: false`, `previewUrls: false`). It is deployed only by the `deploy` job in `.github/workflows/docs.yml` on pushes to `main` that touch `doc/**` or `.github/workflows/docs.yml` (or Run workflow on `main`). Do not deploy from a local machine. CI uses the isolated, locked `cf` toolchain in `tools/deploy/` and checks every output file against the static build before deploying. The previous `doc/wrangler.toml` and Wrangler pin are retained for rollback; restore the former CI deploy commands rather than publishing locally.
 
 The repository secrets were added on 2026-11-08, and the first CI deploy (Run workflow on `main` @ `9888e03`, run 42480260724, version `77584c26-8ea3-4263-8162-3f1aa9d49f15`) published the custom domain. The same deploy turned off the old `zudo-stl-fix-doc.takazudo.workers.dev` URL from the earlier one-off local deploy (`workers_dev = false`, same account), which now returns 404.
 

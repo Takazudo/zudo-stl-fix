@@ -5,11 +5,15 @@ on:
     paths:
       - "doc/**"
       - ".github/workflows/docs.yml"
+      - ".github/actions/setup-deploy/**"
+      - "tools/deploy/**"
   push:
     branches: [main]
     paths:
       - "doc/**"
       - ".github/workflows/docs.yml"
+      - ".github/actions/setup-deploy/**"
+      - "tools/deploy/**"
   workflow_dispatch:
 
 permissions:
@@ -46,8 +50,13 @@ jobs:
       - run: pnpm build
       - run: pnpm check:html
       - run: pnpm check:links
-      - name: Deploy dry run (no credentials)
-        run: pnpm exec wrangler deploy --dry-run
+      - name: Setup pinned deployment tools
+        uses: ./.github/actions/setup-deploy
+      - name: Verify Cloudflare CLI asset parity without credentials
+        working-directory: .
+        run: |
+          node tools/deploy/cf-doc.mjs deploy ./dist --dry-run --no-provision
+          node tools/deploy/verify-doc-assets.mjs
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -83,19 +92,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - if: steps.preflight.outputs.configured == 'true'
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-        with:
-          package_json_file: doc/package.json
-
-      - if: steps.preflight.outputs.configured == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: doc/pnpm-lock.yaml
-
-      - if: steps.preflight.outputs.configured == 'true'
-        run: pnpm install --frozen-lockfile
+        name: Setup pinned deployment tools
+        uses: ./.github/actions/setup-deploy
 
       - if: steps.preflight.outputs.configured == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -104,8 +102,36 @@ jobs:
           path: doc/dist
 
       - if: steps.preflight.outputs.configured == 'true'
+        name: Validate downloaded documentation without credentials
+        working-directory: .
+        run: |
+          node tools/deploy/cf-doc.mjs deploy ./dist --dry-run --no-provision
+          node tools/deploy/verify-doc-assets.mjs
+
+      - if: steps.preflight.outputs.configured == 'true'
         name: Deploy to Cloudflare Workers
+        working-directory: .
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm exec wrangler deploy
+        run: node tools/deploy/cf-doc.mjs deploy ./dist --no-provision
+
+      - if: steps.preflight.outputs.configured == 'true'
+        name: Verify documentation responses
+        run: |
+          check() {
+            local actual
+            for _ in 1 2 3 4 5 6; do
+              actual=$(curl --silent --show-error --location --max-time 15 --output /dev/null --write-out '%{http_code}' "$1") || actual=000
+              if [ "$actual" = "$2" ]; then
+                printf '%s %s\n' "$actual" "$1"
+                return 0
+              fi
+              sleep 5
+            done
+            printf 'Expected %s, got %s: %s\n' "$2" "$actual" "$1" >&2
+            return 1
+          }
+          check https://zudo-stl-fix.zudolab.dev/ 200
+          check https://zudo-stl-fix.zudolab.dev/docs/getting-started/ 200
+          check https://zudo-stl-fix.zudolab.dev/this-page-does-not-exist 404

@@ -31,3 +31,6 @@ artifacts/
 doc/node_modules/
 doc/dist/
 .wrangler/
+
+# Isolated Cloudflare CLI dependencies
+/tools/deploy/node_modules/
