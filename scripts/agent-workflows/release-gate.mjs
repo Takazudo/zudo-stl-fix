@@ -1,6 +1,23 @@
 // A decision model for a reviewed round. No GitHub, registry or filesystem writes.
+// Each independent writer reads the complete open claim list after claiming.
+export function ownsClaim(claim, open) {
+  const contenders = open.filter(
+    (other) =>
+      other.repo === claim.repo &&
+      other.targets.some((t) => claim.targets.includes(t)),
+  );
+  return (
+    claim.number === Math.min(...contenders.map((x) => x.number)) &&
+    contenders.some((x) => x.number === claim.number)
+  );
+}
+
 export function next(round, live) {
   if (
+    round.cancel ||
+    round.cancelled ||
+    live.cancel ||
+    live.cancelled ||
     !round.targets?.length ||
     !live.checks ||
     round.kind !== "release" ||
@@ -15,8 +32,12 @@ export function next(round, live) {
     live.head !== round.head ||
     live.base !== round.base ||
     live.includedDevelop !== round.develop ||
-    !live.reviewed ||
-    !live.audited
+    [live.reviewed, live.audited].some(
+      (proof) =>
+        proof?.head !== round.head ||
+        proof?.base !== round.base ||
+        proof?.result !== "success",
+    )
   )
     return "review";
   for (const name of ["check", "build", ...(live.required ?? [])]) {

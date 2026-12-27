@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { check, names } from "./check.mjs";
 import { inventory, resolveBumps } from "./resolve-bumps.mjs";
 import { classify, composite } from "./dependencies.mjs";
-import { next } from "./release-gate.mjs";
+import { next, ownsClaim } from "./release-gate.mjs";
 
 const read = (f) => readFileSync(f, "utf8");
 function temp(t) {
@@ -169,7 +169,8 @@ test("nested lock ownership, first party selection, no partial plan writes", asy
     /offline/,
   );
   assert.deepEqual(snapshot(dir), before);
-  await run(["@takazudo/a", "--apply"]);
+  const approved = await run(["@takazudo/a"]);
+  await resolveBumps(["@takazudo/a", "--apply"], tree, lookup, approved);
   assert.equal(
     JSON.parse(read(join(dir, "package.json"))).dependencies["@takazudo/a"],
     "^1.2.0",
@@ -284,8 +285,8 @@ test("frozen release, independent checks and interrupted fake writer", async () 
     ...pair,
     target: "main",
     authorized: true,
-    reviewed: true,
-    audited: true,
+    reviewed: success,
+    audited: success,
     checks: { check: success, build: success },
     includedDevelop: "D",
     currentDevelop: "D+1",
@@ -315,7 +316,13 @@ test("frozen release, independent checks and interrupted fake writer", async () 
   assert.equal(
     next(
       { ...round, head: "bot", accepted: null },
-      { ...live, head: "bot", checks: { check: bot, build: bot } },
+      {
+        ...live,
+        reviewed: bot,
+        audited: bot,
+        head: "bot",
+        checks: { check: bot, build: bot },
+      },
     ),
     "merge",
   );
@@ -325,27 +332,91 @@ test("frozen release, independent checks and interrupted fake writer", async () 
     "stop",
   );
   const sent = [];
-  let active;
-  function writer() {
-    if (active) return active;
-    active = Promise.resolve()
-      .then(() => {
-        const action = next(round, live);
-        if (action.startsWith("deliver ")) {
-          const target = action.slice(8);
-          sent.push(target);
-          live.delivery[target] = "verified";
-        }
-      })
-      .finally(() => {
-        active = undefined;
-      });
-    return active;
+  const claims = [2, 1].map((number) => ({
+    repo: "stl",
+    targets: round.targets,
+    number,
+  }));
+  async function writer(claim) {
+    const open = await Promise.resolve(structuredClone(claims));
+    if (!ownsClaim(claim, open)) return;
+    const action = next(round, live);
+    if (action.startsWith("deliver ")) {
+      const target = action.slice(8);
+      sent.push(target);
+      live.delivery[target] = "verified";
+    }
   }
-  await Promise.all([writer(), writer()]);
+  await Promise.all(claims.map(writer));
   assert.deepEqual(sent, ["one"]);
-  await writer();
-  await writer();
+  await writer(claims[1]);
+  await writer(claims[1]);
   assert.deepEqual(sent, ["one", "two"]);
   assert.equal(next(round, live), "sync");
+});
+
+test("hidden duplicate registrations and redirected aliases fail", (t) => {
+  const dir = temp(t);
+  for (const file of ["AGENTS.md", "CLAUDE.md", ".agents", ".grok", ".claude"])
+    cpSync(file, join(dir, file), { recursive: true });
+  const alias = join(dir, ".codex/skills/other");
+  mkdirSync(alias, { recursive: true });
+  const file = join(alias, "SKILL.md");
+  cpSync(join(dir, ".agents/skills/l-release/SKILL.md"), file);
+  assert.throws(() => check(dir));
+  writeFileSync(
+    file,
+    "---\nname: other\n---\nRead ../../../.agents/skills/l-release/SKILL.md",
+  );
+  assert.throws(() => check(dir));
+});
+
+test("apply rejects a new registry candidate before writing", async (t) => {
+  const dir = temp(t);
+  writeFileSync(join(dir, "pnpm-lock.yaml"), "");
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({ dependencies: { "@takazudo/a": "1.0.0" } }),
+  );
+  const tree = inventory(dir);
+  const plan = await resolveBumps([], tree, () => meta("1.1.0"));
+  const before = snapshot(dir);
+  await assert.rejects(
+    resolveBumps(["--apply"], tree, () => meta("1.2.0"), plan),
+    /drift/,
+  );
+  assert.deepEqual(snapshot(dir), before);
+  await assert.rejects(
+    resolveBumps(["--apply"], tree, () => meta("1.1.0")),
+    /reviewed/,
+  );
+});
+
+test("fresh checks cannot revive old review or audit", () => {
+  const pair = { base: "M", head: "H" };
+  for (const change of [{ head: "bot" }, { base: "M2" }]) {
+    const current = { ...pair, ...change };
+    const run = { ...current, result: "success" };
+    const round = {
+      kind: "release",
+      targets: ["app"],
+      develop: "D",
+      ...current,
+    };
+    const live = {
+      ...current,
+      authorized: true,
+      target: "main",
+      includedDevelop: "D",
+      checks: { check: run, build: run },
+      reviewed: run,
+      audited: run,
+    };
+    for (const key of ["reviewed", "audited"]) {
+      for (const stale of [true, { ...pair, result: "success" }])
+        assert.equal(next(round, { ...live, [key]: stale }), "review");
+    }
+    assert.equal(next(round, { ...live, cancelled: true }), "stop");
+    assert.equal(next({ ...round, cancel: true }, live), "stop");
+  }
 });

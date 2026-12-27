@@ -33,7 +33,7 @@ Owner decision 2026-11-08: no macOS GitHub Actions runners. The binary is **alwa
 
 - Never replace originals or golden fixtures; never edit tests to make the build pass. A failing native gate stops the release.
 - Never force-push, never `--amend`, never push a tag by hand (the draft Release creates the tag), never retarget a **published** Release or re-upload its assets — bump the version instead.
-- Never use `--clobber` on a published release (the script already refuses).
+- Never replace existing assets, including on drafts. Verify matching SHA-256 before skipping them.
 - The archive is **ad hoc signed only — not Developer ID signed, not notarized.** Release notes must say so. Never tell users to strip quarantine wholesale (`xattr -cr`), disable Gatekeeper, or use admin rights; the sanctioned path is **System Settings → Privacy & Security → Open Anyway**.
 - Run heavy work in the background with the approved host guard where required
   (docs/BUILDING.md). Never depend on a personal skill installation.
@@ -250,5 +250,5 @@ For a read-only decision cross-check run `node scripts/agent-workflows/release-g
 with a JSON object on stdin as in contract.test.mjs. Map base/head to the reviewed
 pair, includedDevelop to the actual merge parent, accepted to the verified merge
 SHA, verified to post-merge evidence, targets to authorized publications and
-delivery to missing, verified or unknown per target. Use fresh facts before
+delivery to missing, verified or unknown per target. Set reviewed and audited separately to `{head, base, result: "success"}` from their own evidence. Re-read cancellation before merge and each delivery. Set cancelled on either record to stop. Use fresh facts before
 each step. A model result never grants authority or replaces the gates above.

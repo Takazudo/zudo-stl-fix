@@ -13,8 +13,11 @@ package diffs for every candidate, user impact, peer compatibility and linked
 pins (including zfb runtime and wasm). Resolve stale tags and ask before
 graduating a prerelease. Preserve aliases, floating and local specs.
 
-Only on explicit reviewed apply, use the reviewed exact edits (or --apply after
-confirming registry inputs unchanged, inspect diff for drift before install).
+Review the exact --json output. Only after explicit approval pass that unchanged
+JSON on stdin with the same filters, for example
+`node scripts/agent-workflows/resolve-bumps.mjs all --apply < "$REVIEWED_PLAN"`.
+Never pipe a fresh lookup directly to apply. Changes to candidates or input
+fingerprints require another review. Inspect the resulting diff before install.
 Adapt consumers, approved co-version pins and generated resources as needed.
 Dry-run wins over every write including install, copy, pins, locks and commit.
 Use the owning pinned manager per affected root to refresh locks, frozen install

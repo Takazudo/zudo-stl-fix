@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -16,12 +18,28 @@ const fields = [
 ];
 
 export function inventory(base = ".") {
+  const inputs = {};
   const roots = [],
     manifests = [],
     review = [];
   function visit(dir, root) {
     const entries = readdirSync(dir, { withFileTypes: true });
     const files = entries.filter((e) => e.isFile()).map((e) => e.name);
+    for (const name of files.filter(
+      (name) =>
+        locks.has(name) ||
+        [
+          "package.json",
+          "pnpm-workspace.yaml",
+          "ZUDO_DEPS_PINS.md",
+          ".npmrc",
+        ].includes(name),
+    )) {
+      const file = join(dir, name);
+      inputs[file] = createHash("sha256")
+        .update(readFileSync(file))
+        .digest("hex");
+    }
     const managers = files.filter((f) => locks.has(f));
     if (managers.length > 1) throw Error("ambiguous locks in " + dir);
     if (managers.length) {
@@ -81,7 +99,7 @@ export function inventory(base = ".") {
     }
   }
   visit(base);
-  return { roots, manifests, review };
+  return { roots, manifests, review, inputs, base };
 }
 
 const version =
@@ -152,6 +170,7 @@ export async function resolveBumps(
   args = [],
   tree = inventory(),
   lookup = registry,
+  reviewed,
 ) {
   const filters = args.filter((x) => !x.startsWith("--") && x !== "all");
   if (
@@ -226,9 +245,25 @@ export async function resolveBumps(
   if (filters.some((f) => !matched.has(f)))
     throw Error("unknown exact package filter");
   const apply = args.includes("--apply") && !args.includes("--dry-run");
+  const plan = JSON.parse(
+    JSON.stringify({
+      roots: tree.roots,
+      inputs: tree.inputs,
+      filters,
+      changes,
+      review,
+      apply: false,
+    }),
+  );
   if (apply) {
     if (review.some((x) => x.reason?.includes("decision")))
       throw Error("resolve graduation first");
+    if (!reviewed) throw Error("a reviewed JSON plan is required");
+    if (
+      !isDeepStrictEqual(plan, reviewed) ||
+      !isDeepStrictEqual(inventory(tree.base).inputs, plan.inputs)
+    )
+      throw Error("plan drift: review again");
     for (const { file, source } of edits.keys())
       if (readFileSync(file, "utf8") !== source)
         throw Error("manifest changed");
@@ -238,10 +273,21 @@ export async function resolveBumps(
         JSON.stringify(data, null, source.match(/\n([ \t]+)/)?.[1] ?? 2) + "\n",
       );
   }
-  return { roots: tree.roots, changes, review, apply };
+  return { ...plan, apply };
 }
 if (import.meta.main) {
-  const result = await resolveBumps(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  if (
+    args.includes("--apply") &&
+    !args.includes("--dry-run") &&
+    process.stdin.isTTY
+  )
+    throw Error("pass reviewed JSON on stdin");
+  const reviewed =
+    args.includes("--apply") && !args.includes("--dry-run")
+      ? JSON.parse(readFileSync(0, "utf8"))
+      : undefined;
+  const result = await resolveBumps(args, undefined, undefined, reviewed);
   if (process.argv.includes("--json"))
     console.log(JSON.stringify(result, null, 2));
   else {

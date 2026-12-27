@@ -8,7 +8,7 @@
 #   scripts/release-macos-local.sh [--upload vX.Y.Z] [--out-dir DIR]
 #
 # --upload vX.Y.Z  Attach the archive and .sha256 to the Release for that tag
-#                  (gh release upload --clobber). A missing Release is created as a
+#                  without replacing assets. A missing Release is created as a
 #                  DRAFT targeting HEAD; publishing the draft is a separate, manual step.
 # --out-dir DIR    Where to write the release files (default build/release).
 #
@@ -44,13 +44,7 @@ if [[ -n $upload_tag ]]; then
   if tagged=$(git rev-parse --verify --quiet "refs/tags/$upload_tag^{commit}"); then
     [[ $tagged == "$head" ]] || { echo "$upload_tag points to $tagged, not HEAD $head." >&2; exit 2; }
   fi
-  # Only a draft created for this exact commit may receive assets; published assets are
-  # verified once by release.yml on publish, so they must not be replaced afterwards.
-  if existing=$(gh release view "$upload_tag" --json isDraft,targetCommitish --jq '"\(.isDraft) \(.targetCommitish)"' 2>/dev/null); then
-    [[ $existing == "true $head" ]] || {
-      echo "Release $upload_tag exists as '$existing' (isDraft targetCommitish); need an unpublished draft targeting $head." >&2
-      echo "Delete or retarget that draft, or bump the version for a new release." >&2; exit 2; }
-  fi
+  draft_id=$("${PYTHON:-python3.12}" scripts/draft_assets.py "$upload_tag" "$head")
 fi
 
 log=$(mktemp)
@@ -71,10 +65,6 @@ if [[ -z $upload_tag ]]; then
   echo "Not uploaded. To attach them: scripts/release-macos-local.sh --upload v$version"
   exit 0
 fi
-if ! gh release view "$upload_tag" >/dev/null 2>&1; then
-  echo "Creating DRAFT Release $upload_tag at $head"
-  gh release create "$upload_tag" --draft --target "$head" --title "zudo-stl-fix $upload_tag" \
-    --notes "macOS 27 or later on Apple silicon (arm64). Ad hoc signed only: not Developer ID signed or notarized, so Gatekeeper asks for confirmation on first launch. Built locally with scripts/release-macos-local.sh; see BUILD-INFO.txt inside the app."
-fi
-gh release upload "$upload_tag" "$out_dir/$archive" "$out_dir/$archive.sha256" --clobber
+"${PYTHON:-python3.12}" scripts/draft_assets.py "$upload_tag" "$head" "$draft_id" \
+  "$out_dir/$archive" "$out_dir/$archive.sha256"
 echo "Uploaded to $upload_tag. Review the draft, then publish it; release.yml re-verifies the assets."

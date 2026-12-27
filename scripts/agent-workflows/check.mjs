@@ -1,5 +1,11 @@
-import { lstatSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, dirname } from "node:path";
+import {
+  readdirSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { join, dirname, normalize } from "node:path";
 import assert from "node:assert/strict";
 
 export const names = [
@@ -34,9 +40,12 @@ export function check(base = ".", write = false) {
     assert(body.trim() && !/^\s*@.*(?:CLAUDE|AGENTS)\.md/im.test(body), scope);
     assert.equal(regular(scope + "CLAUDE.md"), "@AGENTS.md\n");
   }
+  const protectedNames = new Set([...names, "l-make-release"]);
+  const expected = new Set();
   const bodies = new Set();
   for (const name of names) {
     const source = ".agents/skills/" + name + "/SKILL.md";
+    expected.add(source);
     const body = regular(source);
     assert(body.startsWith("---\nname: " + name + "\ndescription: "));
     const description = body.split("\n")[2];
@@ -63,6 +72,7 @@ export function check(base = ".", write = false) {
           assert(!stat(join(base, file)), file);
           continue;
         }
+        expected.add(file);
         const adapter = [
           "---",
           "name: " + entry,
@@ -81,5 +91,34 @@ export function check(base = ".", write = false) {
       }
     }
   }
+  function scan(dir) {
+    const path = join(base, dir);
+    if (!stat(path)) return;
+    assert(stat(path).isDirectory(), path);
+    for (const entry of readdirSync(path, { withFileTypes: true })) {
+      const file = dir + "/" + entry.name;
+      assert(!entry.isSymbolicLink(), file);
+      if (entry.isDirectory()) scan(file);
+      else if (entry.name === "SKILL.md" && !expected.has(file)) {
+        const text = regular(file);
+        const declared = text.match(
+          /^\s*["']?name["']?\s*:\s*["']?([\w-]+)/m,
+        )?.[1];
+        assert(declared && !protectedNames.has(declared), file);
+        for (const token of text.match(/[.\w/-]+\/SKILL\.md/g) ?? []) {
+          const destination = normalize(join(dirname(file), token));
+          for (const name of protectedNames) {
+            assert(
+              !destination.endsWith("/skills/" + name + "/SKILL.md") &&
+                destination !== ".agents/skills/" + name + "/SKILL.md",
+              file,
+            );
+          }
+        }
+      }
+    }
+  }
+  for (const client of [".agents", ".claude", ".grok", ".codex"])
+    scan(client + "/skills");
 }
 if (import.meta.main) check(".", process.argv.includes("--write"));
