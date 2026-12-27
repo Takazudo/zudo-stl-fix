@@ -126,8 +126,8 @@ money). Every native build, test and release binary is made on a local Apple sil
 Mac running macOS 27 or later.
 
 - `checks.yml` runs the Linux engine/worker tests, real fixtures, the self-test,
-  build-script syntax checks and the release-asset verifier tests, on relevant pushes
-  only (no duplicate pull-request trigger).
+  build-script syntax checks and the release-asset verifier tests, plus agent contracts on every PR
+  and pushes to `main` and `develop`.
 - `release.yml` runs on Linux when a GitHub Release is published (or by manual
   dispatch with a tag). It downloads the macOS archive and `.sha256` attached to that
   Release and runs `scripts/verify_release_asset.py`: checksum, version equals the

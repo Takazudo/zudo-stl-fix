@@ -8,9 +8,9 @@ sidebar_position: 3
 
 Three workflows live in `.github/workflows/`: `checks.yml`, `release.yml` and `docs.yml`. All of them run on Linux. There are **no macOS GitHub Actions runners**, because they cost money (owner decision, 2026-11-08). Every native build, test and release binary is made on a local Apple silicon Mac running macOS 27 or later.
 
-## checks.yml: Linux push checks
+## checks.yml: Linux
 
-Runs on pushes that touch `engine/`, `tests/`, `fixtures/`, `scripts/`, `packaging/`, the `Makefile`, `checks.yml` itself or `release.yml` (and on manual dispatch). It has no pull-request trigger, to avoid duplicate runs. In-progress runs on the same ref are cancelled.
+Runs on every pull request, pushes to `main` and `develop`, and manual dispatch. Includes agent workflow tests. Obsolete runs on the same ref are cancelled.
 
 On Ubuntu with Python 3.12.14 it:
 
@@ -46,6 +46,6 @@ No workflow signs with credentials, builds the app, creates or publishes a relea
 
 ## docs.yml: documentation site
 
-This workflow builds this documentation site. On pull requests and pushes to `main` that touch `doc/**`, it builds the site on Node.js 24 and runs `check:html`, `check:links`, and a `cf` dry run with a byte-for-byte check of the deployment assets.
+This workflow builds this documentation site. On every pull request and on pushes to `main` affecting docs, deploy tools, the setup action or this workflow, it builds the site on Node.js 24 and runs `check:html`, `check:links`, and a `cf` dry run with a byte-for-byte check of the deployment assets.
 
 The site's home is https://zudo-stl-fix.zudolab.dev (Cloudflare Workers Static Assets, custom domain). Only the deploy job publishes it, on a push to `main` or a Run workflow on `main`; nobody deploys from a local machine. The job needs the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets; without them its deploy step skips with a warning and the job still succeeds, so a green deploy job is not proof that the site was published: check the job log. The setup guide is `docs/cloudflare-setup.md` in the repository.
