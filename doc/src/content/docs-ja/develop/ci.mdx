@@ -8,9 +8,9 @@ sidebar_position: 3
 
 `.github/workflows/` には `checks.yml`、`release.yml`、`docs.yml` の 3 つのワークフローがあり、いずれも Linux で動きます。費用がかかるため、**macOS の GitHub Actions ランナーは使いません**（2026-11-08 のオーナー判断）。ネイティブのビルド、テスト、リリース用バイナリはすべて、macOS 27 以降が動作するローカルの Apple silicon の Mac で作ります。
 
-## checks.yml: Linux でのプッシュ時チェック
+## checks.yml: Linux
 
-`engine/`、`tests/`、`fixtures/`、`scripts/`、`packaging/`、`Makefile`、`checks.yml` 自体、または `release.yml` を変更するプッシュで実行されます（手動実行も可能です）。重複実行を避けるため、プルリクエストのトリガーはありません。同じ ref で実行中のランはキャンセルされます。
+すべてのプルリクエスト、`main` と `develop` へのプッシュ、手動実行で動きます。エージェントの手順も検証し、同じ ref の古い実行はキャンセルします。
 
 Ubuntu 上の Python 3.12.14 で、次の処理を行います。
 
@@ -46,6 +46,6 @@ scripts/release-macos-local.sh --upload v0.1.0
 
 ## docs.yml: ドキュメントサイト
 
-このワークフローは、このドキュメントサイトをビルドします。`doc/**` を変更するプルリクエストと `main` へのプッシュで、Node.js 24 でサイトをビルドし、`check:html`、`check:links`、`cf` のドライランと配信ファイルのバイト単位の照合を実行します。
+このワークフローは、このドキュメントサイトをビルドします。すべてのプルリクエストと、ドキュメント、デプロイツール、セットアップアクション、またはこのワークフローを変更する `main` へのプッシュで、Node.js 24 でサイトをビルドし、`check:html`、`check:links`、`cf` のドライランと配信ファイルのバイト単位の照合を実行します。
 
 サイトの公開先は https://zudo-stl-fix.zudolab.dev です（Cloudflare Workers Static Assets、カスタムドメイン）。公開するのはデプロイのジョブだけで、`main` へのプッシュか、`main` での Run workflow のときに動きます。手元のマシンからはデプロイしません。ジョブには `CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` のシークレットが必要です。シークレットがなければデプロイのステップは警告を出してスキップされ、ジョブ自体は成功します。そのため、デプロイのジョブが成功していても公開されたとは限りません。ジョブのログを確認してください。セットアップ手順はリポジトリ内の `docs/cloudflare-setup.md` にあります。

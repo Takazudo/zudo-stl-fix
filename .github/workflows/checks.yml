@@ -1,15 +1,8 @@
 name: Engine and protocol
 on:
+  pull_request:
   push:
-    paths:
-      - 'engine/**'
-      - 'tests/**'
-      - 'fixtures/**'
-      - 'scripts/**'
-      - 'packaging/**'
-      - 'Makefile'
-      - '.github/workflows/checks.yml'
-      - '.github/workflows/release.yml'
+    branches: [main, develop]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +15,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: node scripts/agent-workflows/check.mjs
+      - run: node --test scripts/agent-workflows/contract.test.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12.14'
@@ -34,4 +32,4 @@ jobs:
       - run: python scripts/verify_fixtures.py --repair
       - run: python engine/worker.py --self-test
       - run: python -m py_compile scripts/generate_notices.py scripts/smoke_bundle.py scripts/verify_release_asset.py
-      - run: bash -n scripts/build-macos.sh scripts/release-macos-local.sh
+      - run: bash -n scripts/build-macos.sh && bash -n scripts/release-macos-local.sh

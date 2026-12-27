@@ -126,8 +126,8 @@ money). Every native build, test and release binary is made on a local Apple sil
 Mac running macOS 27 or later.
 
 - `checks.yml` runs the Linux engine/worker tests, real fixtures, the self-test,
-  build-script syntax checks and the release-asset verifier tests, on relevant pushes
-  only (no duplicate pull-request trigger).
+  build-script syntax checks and the release-asset verifier tests, plus agent contracts on every PR
+  and pushes to `main` and `develop`.
 - `release.yml` runs on Linux when a GitHub Release is published (or by manual
   dispatch with a tag). It downloads the macOS archive and `.sha256` attached to that
   Release and runs `scripts/verify_release_asset.py`: checksum, version equals the
@@ -148,9 +148,12 @@ The script runs the full package gate (`build-macos.sh`), writes
 and attaches them to the Release for the tag. If that Release does not exist yet it is
 created as a **draft** at HEAD. Without `--upload` it only writes the files. On a
 managed machine, wrap it in the heavy-run guard like any package gate. The script refuses
-to upload unless the Release is an unpublished draft targeting the same commit, and it
+to upload unless the Release is an unpublished draft targeting the same commit.
+It pins the draft ID, rechecks it before each upload and skips existing assets
+only if their SHA-256 digests match. For partial recovery retain the original
+verified build bytes. Unknown or mismatched assets block upload. The script
 stops if a local tag of that name differs from GitHub's (`git fetch --tags` refuses to
-overwrite it; delete the stale local tag). Review the draft, publish it, and check that
+overwrite it, so investigate the discrepancy). Review the draft, publish it, and check that
 `release.yml` passes. To replace assets later, make a new version instead. The archive is ad hoc signed
 only (no Developer ID signature or notarization), so Gatekeeper asks for
 confirmation on first launch.

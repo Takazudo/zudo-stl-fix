@@ -30,8 +30,27 @@ On non-macOS hosts, implement and test everything available: engine adapter, pro
 
 ## Development flow
 
-Keep changes reviewable and CI inexpensive. Follow an existing branching model; otherwise use one short-lived feature branch from the repository's default branch. Do not add `develop` or multiple release branches without need. Do not weaken existing required checks.
+Keep changes reviewable and CI inexpensive. After coordinator cutover, branch from develop for routine work and sync main back by PR to develop. Only reviewed frozen release rounds target main (this migration targets main before develop exists). Do not weaken existing required checks.
 
-Default proposal: fast engine/protocol tests on one Linux push workflow with path filters; macOS app builds, bundled-helper smoke tests and release binaries run on a local Apple silicon Mac only (owner decision 2026-11-08: no macOS GitHub Actions runners, for cost), and a Linux release workflow only verifies the uploaded release assets. Avoid duplicate push/PR builds and repeated heavyweight builds per commit. A failed check is still actionable; "low CI" does not mean reporting known failures as green.
+Run Linux validation on every PR and pushes to main/develop. Keep production docs deployment on main only. macOS app builds, bundled-helper smoke tests and release binaries run on a local Apple silicon Mac only (owner decision 2026-11-08: no macOS GitHub Actions runners, for cost), and a Linux release workflow only verifies the uploaded release assets. Avoid duplicate push/PR builds and repeated heavyweight builds per commit. A failed check is still actionable; "low CI" does not mean reporting known failures as green.
 
 Implement through the requested milestone, test it, commit it, and open a PR when repository access allows. Do not auto-merge or publish releases unless separately authorized. Report exactly what works, what was tested, the build commands, and the concrete remaining macOS-only checks.
+
+## Local workflows
+
+Use Node 24. Run `node scripts/agent-workflows/check.mjs` (regenerate adapters with
+`--write`) and `node --test scripts/agent-workflows/contract.test.mjs`, then
+`make verify PYTHON=python3.12`. See docs/BUILDING.md for native and managed gates.
+For docs use the packageManager in each independent root (doc and tools/deploy),
+frozen installs, doc check/build/check:html/check:links and the Docs workflow's
+credential-free asset parity commands. Keep the 24-hour floor except @takazudo/*
+and preserve doc/.npmrc's separate undici-types trust exception.
+
+Read this shared file once per scope. Codex and Grok Build Agents Window or clients
+without discovery read `.agents/skills/<name>/SKILL.md` directly. Invoke explicitly.
+- l-release handles reviewed main rounds and local arm64 draft delivery. The owner's
+  explicit ship invocation authorizes merge and publication within its stated scope.
+  Respect narrower permissions, --confirm and cancel. Claude l-make-release is an alias.
+- l-release-audit is read-only. l-release-recover resumes only authorized missing steps.
+- l-zudo-bump plans first-party updates. l-deps-bump includes that plan once alongside
+  native advisories and compatible updates. Review before applying. Neither ships.

@@ -2,11 +2,6 @@ name: Docs
 
 on:
   pull_request:
-    paths:
-      - "doc/**"
-      - ".github/workflows/docs.yml"
-      - ".github/actions/setup-deploy/**"
-      - "tools/deploy/**"
   push:
     branches: [main]
     paths:
