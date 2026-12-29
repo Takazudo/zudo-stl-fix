@@ -38,9 +38,10 @@ Implement through the requested milestone, test it, commit it, and open a PR whe
 
 ## Local workflows
 
-Use Node 24. Run `node scripts/agent-workflows/check.mjs` (regenerate adapters with
+Use Node 24 for repository checks and tools/deploy. Run `node scripts/agent-workflows/check.mjs` (regenerate adapters with
 `--write`) and `node --test scripts/agent-workflows/contract.test.mjs`, then
 `make verify PYTHON=python3.12`. See docs/BUILDING.md for native and managed gates.
+Use Node 26.15.0 or later inside doc only.
 For docs use the packageManager in each independent root (doc and tools/deploy),
 frozen installs, doc check/build/check:html/check:links and the Docs workflow's
 credential-free asset parity commands. Keep the 24-hour floor except @takazudo/*
