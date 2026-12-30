@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=26.15.0"
   },
   "scripts": {
     "dev": "run-parallel dev:zfb dev:history",
@@ -20,11 +20,11 @@
     "check:html": "html-validate \"dist/**/*.html\""
   },
   "dependencies": {
-    "@takazudo/zfb": "6.0.1",
-    "@takazudo/zfb-md-wasm": "6.0.1",
-    "@takazudo/zfb-runtime": "6.0.1",
-    "@takazudo/zudo-doc": "^10.0.3",
-    "@takazudo/zudo-doc-history-server": "^10.0.3",
+    "@takazudo/zfb": "10.2.1",
+    "@takazudo/zfb-md-wasm": "10.2.1",
+    "@takazudo/zfb-runtime": "10.2.1",
+    "@takazudo/zudo-doc": "^19.3.3",
+    "@takazudo/zudo-doc-history-server": "^19.3.3",
     "diff": "^8.0.4",
     "zod": "^4.3.6"
   },
