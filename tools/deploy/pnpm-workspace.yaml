@@ -8,6 +8,9 @@ allowBuilds:
   sharp: true
   # Optional macOS watcher; deployment does not use filesystem watching.
   fsevents: false
+trustPolicyExclude:
+  - '@takazudo/*'
+
 minimumReleaseAge: 1440
 minimumReleaseAgeExclude:
   - '@takazudo/*'
